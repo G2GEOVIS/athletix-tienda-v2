@@ -145,7 +145,7 @@ async function vistaAdminProductos(partes, params) {
       <p class="texto-suave" aria-live="polite" style="margin:.75rem 0">${plural(lista.length, 'resultado', 'resultados')}</p>
       <div class="tabla-desplazable" tabindex="0" role="region" aria-label="Lista de productos">
         <table class="tabla-admin">
-          <thead><tr><th scope="col">Foto</th><th scope="col">Código</th><th scope="col">Producto</th><th scope="col">Categoría</th><th scope="col" class="num">Precio</th><th scope="col" class="num">Stock</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
+          <thead><tr><th scope="col">Foto</th><th scope="col">Código</th><th scope="col">Producto</th><th scope="col">Categoría</th><th scope="col" class="num">Precio sin IVA</th><th scope="col" class="num">Stock</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
           <tbody>${lista.map((p) => `
             <tr>
               <td>${foto(img(p), { ancho: 56, alto: 56, sizes: 56 })}</td>

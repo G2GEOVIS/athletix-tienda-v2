@@ -226,6 +226,7 @@ function iniciarEncabezado() {
     const q = $('#buscar-texto').value.trim().slice(0, 80);
     ir(q ? 'productos.html?q=' + encodeURIComponent(q) : 'productos.html');
   });
+  iniciarSugerencias();
   document.addEventListener('click', (e) => {
     if (e.target === dialogo()) cerrarDialogo(); // clic en el fondo del diálogo
     if (e.target.closest('[data-cerrar-dialogo]')) cerrarDialogo();
@@ -235,6 +236,62 @@ function iniciarEncabezado() {
     if (!e.target.closest('#zona-cuenta')) cerrarMenuCuenta();
   });
   $('.saltar').addEventListener('click', (e) => { e.preventDefault(); $('#contenido').focus(); });
+}
+
+/* Sugerencias del buscador: hasta 5 productos mientras se escribe (combobox accesible con teclado) */
+function iniciarSugerencias() {
+  const form = $('.buscador');
+  const campo = $('#buscar-texto');
+  const lista = document.createElement('ul');
+  lista.id = 'sugerencias';
+  lista.className = 'sugerencias';
+  lista.setAttribute('role', 'listbox');
+  lista.setAttribute('aria-label', 'Sugerencias de búsqueda');
+  lista.hidden = true;
+  form.appendChild(lista);
+  campo.setAttribute('role', 'combobox');
+  campo.setAttribute('aria-autocomplete', 'list');
+  campo.setAttribute('aria-controls', 'sugerencias');
+  campo.setAttribute('aria-expanded', 'false');
+  let opciones = [];
+  let activa = -1;
+  let espera = null;
+  const cerrar = () => { lista.hidden = true; campo.setAttribute('aria-expanded', 'false'); campo.removeAttribute('aria-activedescendant'); activa = -1; };
+  const marcar = (i) => {
+    activa = i;
+    $$('[role="option"]', lista).forEach((o, k) => o.setAttribute('aria-selected', k === i));
+    if (i >= 0) campo.setAttribute('aria-activedescendant', `sugerencia-${i}`); else campo.removeAttribute('aria-activedescendant');
+  };
+  const mostrar = () => {
+    const q = campo.value.trim().slice(0, 80);
+    if (q.length < 2 || !PRODUCTOS.length) { cerrar(); return; }
+    const encontrados = buscar(PRODUCTOS.filter((p) => p.activo !== false), q).slice(0, 5);
+    opciones = [...encontrados.map((p) => ({ url: `producto.html?id=${p.id}`, p })), { url: 'productos.html?q=' + encodeURIComponent(q), todos: q }];
+    lista.innerHTML = opciones.map((o, i) => o.p
+      ? `<li id="sugerencia-${i}" role="option" aria-selected="false" class="sugerencia" data-url="${o.url}">${foto(img(o.p), { ancho: 40, alto: 40, sizes: 40, alt: '', lazy: false })}<span class="sugerencia__texto"><strong>${esc(o.p.nombre)}</strong><span class="texto-suave">${CATEGORIAS[o.p.categoria]} · ${dinero(precioFinal(o.p))}</span></span></li>`
+      : `<li id="sugerencia-${i}" role="option" aria-selected="false" class="sugerencia sugerencia--todos" data-url="${o.url}">${icono('lupa')}<span>${encontrados.length ? 'Ver todos los resultados para' : 'Buscar'} «${esc(o.todos)}»</span></li>`).join('');
+    lista.hidden = false;
+    campo.setAttribute('aria-expanded', 'true');
+    marcar(-1);
+  };
+  campo.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(mostrar, 120); });
+  campo.addEventListener('focus', () => { if (campo.value.trim().length >= 2) mostrar(); });
+  campo.addEventListener('keydown', (e) => {
+    if (lista.hidden) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); marcar((activa + 1) % opciones.length); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); marcar(activa <= 0 ? opciones.length - 1 : activa - 1); }
+    else if (e.key === 'Escape') { cerrar(); }
+    else if (e.key === 'Enter' && activa >= 0) { e.preventDefault(); const url = opciones[activa].url; cerrar(); ir(url); }
+  });
+  // mousedown para que el clic llegue antes de que el campo pierda el foco
+  lista.addEventListener('mousedown', (e) => {
+    const o = e.target.closest('[role="option"]');
+    if (!o) return;
+    e.preventDefault();
+    cerrar();
+    ir(o.dataset.url);
+  });
+  campo.addEventListener('blur', () => setTimeout(cerrar, 150));
 }
 
 /* ======================= Contacto por correo ======================= */

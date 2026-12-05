@@ -44,165 +44,29 @@ function vistaInicio() {
             <div class="tarjeta-categoria__texto"><h3>${t}</h3><p>${d}</p><span class="enlace-flecha">${ver} ${icono('derecha')}</span></div>
           </a>`).join('')}
       </div>
-    </section>`
+    </section>
+    ${seccionVistos(productosVistos())}`
   };
 }
 
-/* ======================= Catálogo y búsqueda ======================= */
-const PALABRAS_VACIAS = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'para', 'y', 'con', 'en', 'un', 'una', 'unos', 'unas', 'por', 'a', 'al', 'o', 'que', 'mi', 'me', 'quiero', 'busco', 'necesito', 'algo', 'tipo', 'marca', 'color', 'talla', 'precio', 'deporte', 'deportivo', 'deportiva', 'deportivos', 'deportivas']);
-
-/* Buscador: entiende sinónimos y palabras de uso común en Ecuador, ignora tildes y mayúsculas
-   y tolera errores de escritura (una o dos letras de diferencia). */
-const SINONIMOS = [
-  ['zapatilla', 'zapatillas', 'zapato', 'zapatos', 'tenis', 'teni', 'calzado', 'sneaker', 'sneakers', 'championes'],
-  ['trail', 'montana', 'montaña', 'sendero', 'senderismo', 'monte', 'cerro', 'trekking'],
-  ['reloj', 'relojes', 'smartwatch', 'watch', 'pulsera'],
-  ['audifonos', 'audifono', 'auriculares', 'auricular', 'cascos', 'headphones', 'earbuds', 'musica', 'audio'],
-  ['botella', 'termo', 'tomatodo', 'cantimplora', 'hidratacion', 'hidratar'],
-  ['cinturon', 'correa', 'canguro', 'rinonera', 'riñonera'],
-  ['chaleco', 'vest', 'mochila'],
-  ['gafas', 'lentes', 'anteojos', 'gafa', 'lente'],
-  ['plantillas', 'plantilla', 'insoles', 'suela'],
-  ['camara', 'video', 'gopro', 'grabar'],
-  ['anillo', 'ring', 'sortija'],
-  ['masaje', 'masajeador', 'pistola', 'recuperacion', 'relajar'],
-  ['linterna', 'frontal', 'lampara', 'luz', 'led', 'noche'],
-  ['rodillera', 'rodilla'],
-  ['secador', 'secadora', 'secar'],
-  ['banda', 'pecho', 'pulso', 'cardiaco', 'cardio', 'frecuencia', 'corazon'],
-  ['sensor', 'potencia', 'medidor'],
-  ['alarma', 'seguridad', 'silbato'],
-  ['top', 'sujetador', 'brasier', 'sosten', 'bra'],
-  ['pesas', 'pesa', 'mancuerna', 'mancuernas', 'peso', 'lastre', 'kettlebell'],
-  ['ligas', 'liga', 'elastico', 'elasticos', 'elasticas', 'tubos'],
-  ['cuerda', 'soga', 'comba', 'saltar', 'saltador'],
-  ['balon', 'pelota', 'bola', 'medicinal'],
-  ['rodillo', 'foam', 'roller', 'miofascial'],
-  ['cajon', 'caja', 'box', 'pliometrico', 'saltos'],
-  ['vallas', 'valla', 'obstaculos', 'obstaculo'],
-  ['conos', 'cono', 'escalera', 'agilidad', 'picas'],
-  ['tacos', 'arrancadores', 'bloques', 'salida'],
-  ['cronometro', 'cronometraje', 'fotoceldas'],
-  ['caminadora', 'trotadora', 'treadmill'],
-  ['trineo', 'sled', 'arrastre', 'empuje'],
-  ['paracaidas', 'arnes'],
-  ['abdominal', 'abdomen', 'abdominales', 'core', 'rueda'],
-  ['tabla', 'equilibrio', 'balance', 'bosu'],
-  ['mujer', 'mujeres', 'dama', 'damas', 'femenino', 'chica', 'chicas', 'ella'],
-  ['hombre', 'hombres', 'caballero', 'caballeros', 'masculino', 'chico', 'chicos', 'el'],
-  ['tecnologia', 'implementos', 'implemento', 'gadget', 'electronico'],
-  ['entrenamiento', 'gimnasio', 'gym', 'ejercicio', 'fitness', 'equipo'],
-  ['barato', 'baratos', 'economico', 'economicos', 'oferta'],
-  ['rosa', 'rosado', 'fucsia', 'pink'], ['negro', 'negra', 'black'], ['blanco', 'blanca', 'white'], ['azul', 'celeste', 'marino', 'blue'],
-  ['rojo', 'roja', 'red', 'coral'], ['verde', 'lima', 'menta', 'oliva', 'neon'], ['amarillo', 'amarilla', 'limon'], ['gris', 'grafito', 'plateado'],
-  ['morado', 'morada', 'lila', 'lavanda', 'violeta', 'purpura'], ['naranja', 'anaranjado', 'salmon', 'durazno']
-].map((g) => g.map(normalizar));
-const GRUPO_DE = new Map();
-SINONIMOS.forEach((g, i) => g.forEach((w) => { if (!GRUPO_DE.has(w)) GRUPO_DE.set(w, i); }));
-function grupoDe(w) {
-  const s = singular(w);
-  if (GRUPO_DE.has(w)) return GRUPO_DE.get(w);
-  if (GRUPO_DE.has(s)) return GRUPO_DE.get(s);
-  if (w.length < 5) return undefined;
-  const tope = w.length >= 8 ? 2 : 1;
-  for (const [x, g] of GRUPO_DE) if (x.length >= 4 && mismaInicial(w, x) && distancia(w, x, tope) <= tope) return g;
-  return undefined;
-}
-/* Los errores de escritura casi nunca caen en la primera letra, salvo las que suenan igual (s/z/c, b/v, g/j, y/i).
-   Sin esta regla, palabras reales que no tienen que ver con la tienda se tomaban como un error de otra:
-   "perro" se leía como "cerro" y mostraba zapatillas de montaña. */
-const SUENAN_IGUAL = ['szckq', 'bv', 'gj', 'yi'];
-const mismaInicial = (a, b) => a[0] === b[0] || SUENAN_IGUAL.some((g) => g.includes(a[0]) && g.includes(b[0]));
-const singular = (w) => (w.length > 4 && w.endsWith('es') ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w);
-
-/* Distancia de edición con tope (para tolerar errores de escritura sin hacer lenta la búsqueda) */
-function distancia(a, b, tope) {
-  if (Math.abs(a.length - b.length) > tope) return tope + 1;
-  let previa = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const fila = [i]; let menor = i;
-    for (let j = 1; j <= b.length; j++) {
-      fila[j] = Math.min(previa[j] + 1, fila[j - 1] + 1, previa[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      menor = Math.min(menor, fila[j]);
-    }
-    if (menor > tope) return tope + 1;
-    previa = fila;
-  }
-  return previa[b.length];
+/* Sección «Vistos recientemente» (inicio y detalle de producto) */
+function seccionVistos(lista) {
+  if (!lista.length) return '';
+  return `
+    <section class="contenedor vistos" aria-labelledby="titulo-vistos">
+      <h2 class="titulo-seccion" id="titulo-vistos">Vistos recientemente</h2>
+      <p class="subtitulo">Vuelve rápido a los productos que ya revisaste.</p>
+      <ul class="grilla-productos">${lista.map((p, i) => tarjetaProducto(p, 6 + i)).join('')}</ul>
+    </section>`;
 }
 
-/* Qué tan bien coincide una palabra buscada con las palabras de un producto (0 = nada) */
-function coincidencia(w, { voces, desc }, conErrores) {
-  const s = singular(w);
-  let mejor = 0;
-  // Una palabra que solo aparece en la descripción cuenta menos
-  if (desc.has(w) || desc.has(s)) mejor = 1;
-  for (const voz of voces) {
-    if (voz === w || voz === s) return 3;
-    if (s.length >= 3 && voz.startsWith(s)) mejor = Math.max(mejor, 2.5);
-    else if (voz.length >= 4 && w.startsWith(voz)) mejor = Math.max(mejor, 2);
-    else if (conErrores && w.length >= 5 && voz.length >= 4 && mismaInicial(w, voz)) {
-      const tope = w.length >= 8 ? 2 : 1;
-      if (Math.min(distancia(w, voz, tope), distancia(s, voz, tope)) <= tope) mejor = Math.max(mejor, 1.5);
-    }
-  }
-  // Sinónimo: "tenis" encuentra zapatillas, "cascos" encuentra audífonos, etc. (también con un error de escritura)
-  const grupo = conErrores ? grupoDe(w) : (GRUPO_DE.has(w) ? GRUPO_DE.get(w) : GRUPO_DE.get(s));
-  if (mejor < 2 && grupo !== undefined && SINONIMOS[grupo].some((x) => voces.includes(x) || voces.includes(singular(x)))) mejor = Math.max(mejor, 2);
-  return mejor;
-}
-
-const vocesDe = new WeakMap();
-function vocesProducto(p) {
-  if (!vocesDe.has(p)) {
-    const partir = (t) => normalizar(t).split(/[^a-z0-9ñ]+/).filter(Boolean);
-    const voces = [...new Set(partir([p.nombre, CATEGORIAS[p.categoria], p.publico || 'unisex', p.claves.join(' '), (p.ficha || []).map((f) => f[1]).join(' '), (p.caracteristicas || []).join(' ')].join(' ')))];
-    vocesDe.set(p, { voces, desc: new Set(partir(p.descripcion || '').filter((w) => w.length > 3)) });
-  }
-  return vocesDe.get(p);
-}
-
-/* Texto que no es una búsqueda de productos sino un intento de escribir código (SQL, etiquetas, símbolos de programación).
-   La búsqueda se hace en el navegador y nunca llega a la base, así que no hay riesgo, pero no tiene sentido mostrar
-   productos por una coincidencia casual (por ejemplo "drop database" encontraba zapatillas por el "drop" de la suela). */
-const RE_CODIGO = /[;=*<>{}\[\]\\|`'"]|--|\b(select|insert|update|delete|drop|alter|create|truncate|union|exec|grant)\b[\s\S]*\b(from|into|table|database|schema|set|select|where|user|all)\b|\b(or|and)\s+\d+\s*$/i;
-const pareceCodigo = (t) => RE_CODIGO.test(String(t));
-const PALABRAS_DE_BASE = new Set(['select', 'insert', 'update', 'delete', 'drop', 'alter', 'create', 'truncate', 'union', 'exec', 'execute', 'grant', 'revoke',
-  'shutdown', 'commit', 'rollback', 'table', 'tables', 'database', 'tablespace', 'schema', 'from', 'where', 'into', 'values', 'null', 'sql', 'script']);
-
-function buscar(lista, consulta) {
-  if (pareceCodigo(consulta)) return [];
-  // "10kg" se lee como "10 kg"
-  const palabras = normalizar(consulta).replace(/(\d)([a-zñ])/g, '$1 $2').replace(/([a-zñ])(\d)/g, '$1 $2')
-    .split(/[^a-z0-9ñ]+/).filter((w) => w && !PALABRAS_VACIAS.has(w)).slice(0, 8);
-  if (!palabras.length) return lista;
-  // Se toleran errores de escritura solo en las palabras que no aparecen tal cual en ningún producto
-  // (así "addidas" encuentra Adidas, pero "salomon" no se confunde con el color salmón)
-  const conErrores = palabras.map((w) => !lista.some((p) => coincidencia(w, vocesProducto(p), false) > 0));
-  const puntuados = lista.map((p) => {
-    const voces = vocesProducto(p);
-    const notas = palabras.map((w, i) => coincidencia(w, voces, conErrores[i]));
-    // "Fuertes": palabras (no números sueltos) que están en el nombre, la marca o las características del producto
-    const fuertes = notas.filter((n, i) => n >= 2 && !/^\d+$/.test(palabras[i])).length;
-    return { p, todas: notas.every((n) => n > 0), total: notas.reduce((a, b) => a + b, 0), aciertos: notas.filter((n) => n > 0).length, fuertes };
-  });
-  // Primero los productos que tienen todas las palabras. Si ninguno las tiene todas, se aceptan los que coinciden en
-  // al menos la mitad de las palabras y con alguna coincidencia fuerte; un número suelto o una palabra de la
-  // descripción ya no bastan (así "iphone 15" o una frase sin relación con la tienda no muestran productos).
-  let elegidos = puntuados.filter((x) => x.todas);
-  // Órdenes de base de datos escritas en el buscador ("drop tablespace", "alter user", "truncate pedido"…): alguna palabra
-  // puede coincidir por casualidad con un producto ("drop" es también una medida de la suela). Si ningún producto tiene
-  // TODAS las palabras, no se muestra nada. "drop 8 mm" sí funciona, porque hay zapatillas con las tres palabras.
-  if (!elegidos.length && palabras.some((w) => PALABRAS_DE_BASE.has(w))) return [];
-  if (!elegidos.length) elegidos = puntuados.filter((x) => x.fuertes > 0 && x.aciertos * 2 >= palabras.length);
-  return elegidos.sort((a, b) => b.total - a.total).map((x) => x.p);
-}
+/* ======================= Catálogo (el buscador está en js/busqueda.js) ======================= */
 
 const RANGOS = {
   todos: ['Todos los precios', () => true],
-  bajo: ['Menos de $50', (p) => p.precio < 50],
-  medio: ['De $50 a $150', (p) => p.precio >= 50 && p.precio <= 150],
-  alto: ['Más de $150', (p) => p.precio > 150]
+  bajo: ['Menos de $50', (p) => precioFinal(p) < 50],
+  medio: ['De $50 a $150', (p) => precioFinal(p) >= 50 && precioFinal(p) <= 150],
+  alto: ['Más de $150', (p) => precioFinal(p) > 150]
 };
 const ORDENES = {
   relevancia: ['Recomendados', null],
@@ -243,7 +107,7 @@ function tarjetaProducto(p, i = 99) {
           <p class="texto-suave">${etiquetaCategoria(p)}</p>
           ${calificacionHtml(p)}
           <div class="tarjeta-producto__pie">
-            <p class="precio">${dinero(p.precio)}</p>
+            <p class="precio">${dinero(precioFinal(p))}<span class="precio__nota">IVA incluido</span></p>
             <span class="tarjeta-producto__ver" aria-hidden="true">Ver producto →</span>
           </div>
         </div>
@@ -383,6 +247,8 @@ function vistaProducto(partes) {
   const tieneTallas = p.tallas.length > 0;
   // Agotado: sin tallas y sin unidades, o con tallas y ninguna con unidades (antes este segundo caso dejaba el botón activo)
   const sinStock = tieneTallas ? p.tallas.every((t) => stockDe(p, t) <= 0) : stockDe(p, null) <= 0;
+  const vistos = productosVistos(p.id);
+  registrarVisto(p.id);
   return {
     titulo: p.nombre,
     seccion: 'productos',
@@ -416,7 +282,7 @@ function vistaProducto(partes) {
           </div>
           <h1 id="nombre-producto">${esc(p.nombre)}</h1>
           <div id="calificacion-producto">${calificacionHtml(p)}</div>
-          <div class="compra__precio"><p class="precio">${dinero(p.precio)}</p><p class="texto-suave">Precio sin IVA; el 15 % se suma al pagar · Retiro gratis</p></div>
+          <div class="compra__precio"><p class="precio">${dinero(precioFinal(p))}</p><p class="texto-suave">IVA incluido · Es el precio final que pagas · Retiro gratis</p></div>
           <hr class="separador">
 
           <form id="form-compra" novalidate>
@@ -477,7 +343,8 @@ function vistaProducto(partes) {
           <div id="zona-resenas"><p class="texto-suave">Cargando opiniones…</p></div>
         </div>
       </section>
-    </div>`,
+    </div>
+    ${seccionVistos(vistos)}`,
     montar(main) {
       let vista = 1;
       let cantidad = 1;
@@ -781,7 +648,7 @@ function mostrarProductoAgregado(p, talla, agregadas) {
     <p>${limite ? `Ya tienes en tu carrito todas las unidades disponibles de ${esc(p.nombre)}${talla ? ` en talla ${talla}` : ''}. No hay más stock.` : `${plural(agregadas, 'unidad', 'unidades')} de ${esc(p.nombre)}${talla ? `, talla ${talla}` : ''}.`}</p>
     <dl class="datos-lista" style="margin-top:1rem">
       <dt>Productos en tu carrito</dt><dd>${unidadesCarrito()}</dd>
-      <dt>Subtotal</dt><dd>${dinero(subtotalCarrito())}</dd>
+      <dt>Total con IVA</dt><dd>${dinero(totalCarrito())}</dd>
     </dl>
     <div class="dialogo__botones">
       <a class="boton boton--secundario seguir-comprando" href="${urlCatalogo()}" id="seguir-comprando">Seguir comprando</a>
@@ -805,11 +672,12 @@ function resumenPedido(extra = '') {
       <h2 id="titulo-resumen">Resumen del pedido</h2>
       <dl>
         <dt>Productos</dt><dd>${unidadesCarrito()}</dd>
-        <dt>Subtotal</dt><dd>${dinero(subtotalCarrito())}</dd>
+        <dt>Subtotal sin IVA</dt><dd>${dinero(subtotalCarrito())}</dd>
         <dt>IVA (15 %)</dt><dd>${dinero(ivaCarrito())}</dd>
         <dt>Retiro en tienda</dt><dd>Gratis</dd>
         <dt class="resumen__total">Total</dt><dd class="resumen__total">${dinero(totalCarrito())}</dd>
       </dl>
+      <p class="texto-suave resumen__nota">Los precios de la tienda ya incluyen el IVA; aquí ves cuánto corresponde a impuestos.</p>
       ${extra}
     </aside>`;
 }
@@ -925,7 +793,7 @@ function itemCarrito(linea, i) {
         <h2 class="item-carrito__nombre"><a href="producto.html?id=${p.id}">${esc(p.nombre)}</a></h2>
         ${linea.talla ? `<p class="item-carrito__talla"><span>Talla: <strong>${linea.talla}</strong></span>
           <button class="boton-icono" type="button" data-item="${i}" data-accion="talla" style="min-height:2.25rem;color:var(--verde)">${icono('editar')}Cambiar talla<span class="solo-lector"> de ${esc(p.nombre)}</span></button></p>` : ''}
-        <p class="texto-suave">${dinero(p.precio)} c/u</p>
+        <p class="texto-suave">${dinero(precioFinal(p))} c/u · IVA incluido</p>
       </div>
       <div class="item-carrito__acciones">
         <div class="cantidad" role="group" aria-label="Cantidad de ${esc(nombreCompleto)}">
@@ -933,7 +801,7 @@ function itemCarrito(linea, i) {
           <output>${linea.cantidad}</output>
           <button type="button" data-item="${i}" data-accion="mas" aria-label="Agregar una unidad" ${linea.cantidad >= max ? 'disabled' : ''}>${icono('mas')}</button>
         </div>
-        <p class="item-carrito__subtotal"><span class="solo-lector">Subtotal: </span>${dinero(p.precio * linea.cantidad)}</p>
+        <p class="item-carrito__subtotal"><span class="solo-lector">Subtotal: </span>${dinero(precioFinal(p) * linea.cantidad)}</p>
         <button class="boton-icono" type="button" data-item="${i}" data-accion="eliminar">${icono('basura')}Eliminar<span class="solo-lector"> ${esc(nombreCompleto)}</span></button>
       </div>
     </li>`;
@@ -1021,7 +889,7 @@ function agregarFavoritosAlCarrito(lista) {
     const extra = sinStock ? ` ${plural(sinStock, 'producto está agotado', 'productos están agotados')} y no se agregó.` : '';
     abrirDialogo(`
       <h2 class="dialogo__titulo" id="dialogo-titulo"><span class="icono-ok">${icono(n ? 'check' : 'info')}</span>${n ? `Agregamos ${plural(n, 'producto', 'productos')} al carrito` : 'No se agregó ningún producto'}</h2>
-      <p>${n ? `Tienes ${plural(unidadesCarrito(), 'unidad', 'unidades')} en tu carrito · Subtotal ${dinero(subtotalCarrito())}.` : 'No hay stock disponible de tus favoritos o ya tienes en el carrito todo lo disponible.'}${extra}</p>
+      <p>${n ? `Tienes ${plural(unidadesCarrito(), 'unidad', 'unidades')} en tu carrito · Total con IVA ${dinero(totalCarrito())}.` : 'No hay stock disponible de tus favoritos o ya tienes en el carrito todo lo disponible.'}${extra}</p>
       <div class="dialogo__botones">
         <a class="boton boton--secundario seguir-comprando" href="${urlCatalogo()}">Seguir comprando</a>
         <a class="boton boton--principal" href="carrito.html">${icono('carrito')}Ver carrito</a>
@@ -1035,7 +903,7 @@ function agregarFavoritosAlCarrito(lista) {
     <form id="form-tallas-fav" class="formulario" style="margin-top:1rem">
       ${conTalla.map((p, i) => `
       <fieldset class="tallas fav-talla" aria-describedby="fav-elegida-${i}">
-        <div class="fav-talla__producto">${foto(img(p), { ancho: 64, alto: 64, sizes: 64 })}<div><legend>${esc(p.nombre)}</legend><span class="texto-suave d-bloque">${esc(p.publico || '')} · ${dinero(p.precio)}</span></div></div>
+        <div class="fav-talla__producto">${foto(img(p), { ancho: 64, alto: 64, sizes: 64 })}<div><legend>${esc(p.nombre)}</legend><span class="texto-suave d-bloque">${esc(p.publico || '')} · ${dinero(precioFinal(p))}</span></div></div>
         <div class="tallas__lista">
           <label class="talla talla--no"><input type="radio" name="fav-${i}" value="" data-id="${p.id}" checked><span>No agregar</span></label>
           ${p.tallas.map((t) => { const st = stockDe(p, t); return `<label class="talla ${st <= 0 ? 'talla--agotada' : ''}"><input type="radio" name="fav-${i}" value="${t}" data-id="${p.id}" ${st <= 0 ? 'disabled' : ''}><span>${t}${st <= 0 ? '<span class="solo-lector"> (agotada)</span>' : ''}</span></label>`; }).join('')}

@@ -150,7 +150,7 @@ const Api = (() => {
   const aTarjeta = (t) => ({ id: t.mtp_codigo, marca: t.mtp_marca, ultimos4: t.mtp_ultimos4, titular: t.mtp_titular, mes_vence: t.mtp_mes_vence, anio_vence: t.mtp_anio_vence });
   const CAMPOS_PEDIDO = 'ped_numero, ped_factura, ped_estado, ped_subtotal, ped_iva, ped_total, ped_fecha, ped_codigo_retiro, ped_hora_estimada, '
     + 'tienda(tie_nombre, tie_direccion, tie_horario, tie_ciudad), pago(pag_forma, pag_marca, pag_ultimos4, pag_monto, pag_fecha, pag_estado), '
-    + 'detalle_pedido(prd_codigo, dpe_talla, dpe_cantidad, dpe_precio)';
+    + 'detalle_pedido(prd_codigo, dpe_talla, dpe_cantidad, dpe_precio), dato_factura(dfa_tipo, dfa_identificacion, dfa_nombre, dfa_direccion, dfa_correo, dfa_telefono)';
   const textoDePago = (g) => (!g ? 'Sin registro de pago' : g.pag_forma === 'En tienda' ? `Efectivo en la tienda al retirar${g.pag_estado === 'Pendiente' ? ' (pendiente)' : ''}` : `Tarjeta ${g.pag_marca} •••• ${g.pag_ultimos4}`);
   const aPedido = (p) => {
     const g = Array.isArray(p.pago) ? p.pago[0] : p.pago;
@@ -162,6 +162,8 @@ const Api = (() => {
       tiendas: p.tienda ? { nombre: p.tienda.tie_nombre, direccion: p.tienda.tie_direccion, horario: p.tienda.tie_horario, ciudad: p.tienda.tie_ciudad } : null,
       pago: g ? { estado: g.pag_estado, fecha: g.pag_fecha, monto: g.pag_monto } : null,
       pagoTexto: textoDePago(g),
+      // Factura a nombre de otra persona o empresa (tabla DATO_FACTURA)
+      facturaA: (() => { const f = Array.isArray(p.dato_factura) ? p.dato_factura[0] : p.dato_factura; return f ? { tipo: f.dfa_tipo, identificacion: f.dfa_identificacion, nombre: f.dfa_nombre, direccion: f.dfa_direccion, correo: f.dfa_correo, telefono: f.dfa_telefono || '' } : null; })(),
       cliente: c ? { id: c.cli_usuario, cedula: c.cli_cedula, nombres: c.cli_nombres, apellidos: c.cli_apellidos, telefono: c.cli_celular, direccion: c.cli_direccion || '', correo: c.cli_correo } : null,
       detalle_pedido: (p.detalle_pedido || []).map((d) => ({ producto_id: d.prd_codigo, talla: d.dpe_talla === 'U' ? null : d.dpe_talla, cantidad: d.dpe_cantidad, precio_unitario: d.dpe_precio }))
     };
@@ -229,6 +231,11 @@ const Api = (() => {
       const x = Array.isArray(r.datos) ? r.datos[0] : r.datos;
       if (!x || !x.ped_numero) return { error: 'No se pudo confirmar el pedido. Revisa "Mis pedidos" antes de intentar de nuevo.' };
       return { datos: { id: x.ped_numero, numero: x.ped_codigo, total: x.ped_total, codigoRetiro: x.ped_codigo_retiro, horaEstimada: x.ped_hora_estimada, factura: x.ped_factura || x.ped_numero } };
+    },
+    /* Datos de la factura cuando va a nombre de otra persona o empresa */
+    guardarFactura(numero, f) {
+      return ejecutar(sb.rpc('guardar_dato_factura', { p_numero: numero, p_tipo: f.tipo, p_identificacion: f.identificacion, p_nombre: f.nombre,
+        p_direccion: f.direccion, p_correo: f.correo, p_telefono: f.telefono || '' }));
     },
     async nuevos() { const r = await ejecutar(sb.rpc('pedidos_nuevos')); return r.error ? 0 : Number(r.datos) || 0; },
     async mios() {
@@ -448,10 +455,10 @@ const Api = (() => {
     const celda = `padding:10px 6px;border-bottom:1px solid ${GRIS};vertical-align:middle;`;
     const filas = items.map((it) => `<tr>
       <td style="${celda}width:60px">${it.foto ? `<img src="${it.foto}" alt="" width="56" height="56" style="display:block;width:56px;height:56px;object-fit:cover;border-radius:6px;background:#F3F5F7">` : ''}</td>
-      <td style="${celda}font-size:14px"><b>${h(it.nombre)}</b><br><span style="color:${SUAVE};font-size:13px">${it.talla ? `Talla ${h(it.talla)} · ` : ''}${it.cantidad} × ${plata(it.precio)}</span></td>
-      <td style="${celda}text-align:right;font-size:14px;white-space:nowrap">${plata(it.precio * it.cantidad)}</td></tr>`).join('');
+      <td style="${celda}font-size:14px"><b>${h(it.nombre)}</b><br><span style="color:${SUAVE};font-size:13px">${it.talla ? `Talla ${h(it.talla)} · ` : ''}${it.cantidad} × ${plata(it.precio * (1 + CONFIG.iva))} con IVA</span></td>
+      <td style="${celda}text-align:right;font-size:14px;white-space:nowrap">${plata(it.precio * (1 + CONFIG.iva) * it.cantidad)}</td></tr>`).join('');
     return `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;color:#1E293B">${filas}
-      <tr><td></td><td style="padding:8px 6px 2px;text-align:right;font-size:14px">Subtotal</td><td style="padding:8px 6px 2px;text-align:right;font-size:14px">${plata(t.subtotal)}</td></tr>
+      <tr><td></td><td style="padding:8px 6px 2px;text-align:right;font-size:14px">Subtotal sin IVA</td><td style="padding:8px 6px 2px;text-align:right;font-size:14px">${plata(t.subtotal)}</td></tr>
       <tr><td></td><td style="padding:2px 6px;text-align:right;font-size:14px">IVA 15 %</td><td style="padding:2px 6px;text-align:right;font-size:14px">${plata(t.iva)}</td></tr>
       <tr><td></td><td style="padding:2px 6px;text-align:right;font-size:14px">Retiro en tienda</td><td style="padding:2px 6px;text-align:right;font-size:14px;color:${VERDE}">Gratis</td></tr>
       <tr><td></td><td style="padding:8px 6px;text-align:right;font-size:17px;font-weight:bold">${t.pendiente ? 'Total a pagar en la tienda' : 'Total pagado'}</td><td style="padding:8px 6px;text-align:right;font-size:17px;font-weight:bold">${plata(t.total)}</td></tr></table>`;

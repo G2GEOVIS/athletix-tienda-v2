@@ -154,6 +154,16 @@ const Validar = (() => {
     return '';
   }
 
+  function ruc(valor) {
+    const v = String(valor || '').trim();
+    if (!v) return 'Escribe el número de RUC.';
+    if (!/^\d{13}$/.test(v)) return 'El RUC debe tener 13 números.';
+    const provincia = Number(v.slice(0, 2));
+    if (provincia < 1 || (provincia > 24 && provincia !== 30)) return 'Los dos primeros números del RUC no corresponden a ninguna provincia.';
+    if (!v.endsWith('001')) return 'El RUC debe terminar en 001.';
+    return '';
+  }
+
   function direccion(valor) {
     const v = String(valor || '').trim();
     if (!v) return 'Escribe tu dirección.';
@@ -162,7 +172,7 @@ const Validar = (() => {
     return '';
   }
 
-  return { cedula, pasaporte, nombre, telefono, telefonoInternacional, correo, clave, tarjeta, marcaTarjeta, datosMarca, luhn, vencimiento, cvv, largoCvv, titular, direccion, texto };
+  return { cedula, pasaporte, nombre, telefono, telefonoInternacional, correo, clave, tarjeta, marcaTarjeta, datosMarca, luhn, vencimiento, cvv, largoCvv, titular, direccion, texto, ruc };
 })();
 
 if (typeof module !== 'undefined') module.exports = Validar;

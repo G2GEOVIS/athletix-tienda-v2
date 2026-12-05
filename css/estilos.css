@@ -996,3 +996,39 @@ fieldset.panel { margin: 0; min-width: 0; }
 .quienes__tiendas h3 svg { color: var(--verde); flex: none; }
 .quienes__tiendas p { margin-bottom: .3rem; }
 .alerta .boton--principal, .alerta .boton--principal:hover { color: var(--blanco); text-decoration: none; }
+
+/* Mejoras de usabilidad (precio con IVA, vistos, sugerencias, confirmación, factura, retiro por ciudad, confirmar correo) */
+.precio__nota { display: block; font-family: var(--fuente-texto, inherit); font-weight: 500; font-size: .75rem; color: var(--texto-suave, #5b6472); }
+.resumen__nota { margin-top: .75rem; font-size: .85rem; }
+.sugerencias { position: absolute; top: calc(100% + .35rem); left: 0; right: 0; z-index: 60; list-style: none; margin: 0; padding: .35rem; background: #fff; border: 1px solid #D5DEE8; border-radius: var(--radio); box-shadow: 0 10px 30px rgb(11 31 58 / .15); max-height: 24rem; overflow-y: auto; }
+.sugerencia { display: flex; align-items: center; gap: .65rem; padding: .5rem .6rem; border-radius: calc(var(--radio) - 2px); cursor: pointer; color: var(--azul); }
+.sugerencia img { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; flex: none; background: var(--gris); }
+.sugerencia__texto { display: grid; line-height: 1.25; }
+.sugerencia__texto .texto-suave { font-size: .85rem; }
+.sugerencia[aria-selected="true"], .sugerencia:hover { background: #E7F3F1; outline: 2px solid var(--verde); outline-offset: -2px; }
+.sugerencia--todos { font-weight: 600; border-top: 1px solid var(--gris); margin-top: .25rem; padding-top: .65rem; }
+.sugerencia--todos svg { width: 1.2rem; height: 1.2rem; flex: none; }
+.vistos { padding-block: clamp(1.5rem, 4vw, 3rem); }
+.vistos .grilla-productos { margin-top: 1.25rem; }
+.ya-confirme { text-align: left; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--gris); display: grid; gap: .75rem; }
+.ya-confirme__titulo { font-size: 1.15rem; margin: 0; }
+.retiro-lugar { display: grid; gap: 1.25rem; }
+.opciones-ciudad { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
+.opcion-ciudad { position: relative; cursor: pointer; }
+.opcion-ciudad input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.opcion-ciudad > span { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; padding: .55rem 1rem; border: 2px solid #D5DEE8; border-radius: 999px; font-weight: 700; background: #fff; }
+.opcion-ciudad > span svg { width: 1.15rem; height: 1.15rem; color: var(--verde); }
+.opcion-ciudad input:checked + span { border-color: var(--verde); background: #E7F3F1; }
+.opcion-ciudad input:focus-visible + span { outline: 3px solid var(--verde); outline-offset: 2px; }
+.opcion-tienda[hidden] { display: none; }
+.factura-a { border: 0; padding: 0; margin: 0; }
+.opciones-factura { display: grid; gap: .5rem; margin: .5rem 0 0; }
+.datos-factura { display: grid; gap: 1rem; margin-top: 1rem; padding: 1rem; border: 1px solid #D5DEE8; border-radius: var(--radio); background: var(--gris); }
+.datos-factura select { width: 100%; min-height: 2.75rem; }
+.datos-clave { list-style: none; display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); margin: 1.25rem 0; padding: 0; text-align: left; }
+.dato-clave { display: grid; gap: .2rem; align-content: start; border: 1px solid #D5DEE8; border-radius: var(--radio); padding: 1rem; background: #fff; }
+.dato-clave__icono { color: var(--verde); }
+.dato-clave__icono svg { width: 1.6rem; height: 1.6rem; }
+.dato-clave__titulo { font-weight: 700; font-size: .9rem; color: var(--texto-suave); }
+.dato-clave__valor { font-family: var(--fuente-titulo); font-size: 1.6rem; color: var(--azul); line-height: 1.15; }
+.dato-clave__valor--texto { font-size: 1.15rem; }

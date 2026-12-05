@@ -305,19 +305,26 @@ function vistaVerificaCorreo() {
         <ol class="lista-pasos">
           <li>Abre el correo de ATHLETIX (revisa también spam o promociones).</li>
           <li>Pulsa el enlace <strong>Confirmar mi correo</strong>.</li>
-          <li>Volverás a la tienda con tu sesión iniciada.</li>
+          <li>Vuelve a esta página: si confirmaste en este navegador, seguimos solos donde te quedaste.</li>
         </ol>
+        <form id="form-ya-confirme" class="formulario ya-confirme" novalidate>
+          <h2 class="ya-confirme__titulo">¿Ya confirmaste tu correo en otro dispositivo?</h2>
+          <p class="texto-suave">Escribe tu contraseña y seguimos donde te quedaste, sin volver a escribir tu correo.</p>
+          <div class="alerta alerta-errores" tabindex="-1" role="alert" hidden></div>
+          <input type="email" name="usuario" autocomplete="username" value="${esc(correo)}" class="solo-lector" tabindex="-1" aria-hidden="true" readonly>
+          ${campoClave({ id: 'clave-c', etiqueta: 'Contraseña' })}
+          <button class="boton boton--principal boton--bloque" type="submit">${icono('check')}Ya lo confirmé, continuar</button>
+        </form>
         <div id="zona-reenviar"></div>
-        <a class="boton boton--texto" href="login.html">Ya lo confirmé, iniciar sesión</a>
       </div>
     </div>`,
     montar(main) {
       mostrarReenviar($('#zona-reenviar', main), correo);
-      // Si confirma el correo en otra pestaña, la sesión llega aquí también: se continúa sola (al carrito o a la tienda de retiro)
-      const revisar = setInterval(async () => {
-        if (!main.isConnected) { clearInterval(revisar); return; }
-        const sesion = await Api.auth.sesion();
-        if (!sesion) return;
+      let terminado = false;
+      // Al confirmar: inicia la sesión y vuelve a donde estaba (carrito, producto…) sin pasar por el login
+      const terminar = async (sesion) => {
+        if (terminado) return;
+        terminado = true;
         clearInterval(revisar);
         await alIniciarSesion(sesion);
         guardarTemporal('correo-pendiente', null);
@@ -326,7 +333,32 @@ function vistaVerificaCorreo() {
         if (estado.cliente) avisoSesion('entrada', `Iniciaste sesión, ${nombreCliente()}`, 'Tu correo quedó confirmado y tu perfil está guardado.');
         else avisoSesion('entrada', 'Correo confirmado: iniciaste sesión', 'Completa tu perfil para seguir.');
         ir(estado.cliente ? destinoTrasIngreso(volver) : destinoSinPerfil(volver));
+      };
+      // Si confirma el correo en otra pestaña de este navegador, la sesión llega aquí también
+      const revisar = setInterval(async () => {
+        if (!main.isConnected) { clearInterval(revisar); return; }
+        const sesion = await Api.auth.sesion();
+        if (sesion) terminar(sesion);
       }, 3000);
+      // Si confirmó en otro dispositivo (por ejemplo en el celular), basta con su contraseña aquí mismo
+      const form = $('#form-ya-confirme', main);
+      activarEnlacesError(form);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const previa = await Api.auth.sesion();
+        if (previa) { terminar(previa); return; }
+        const clave = $('#clave-c', form).value;
+        if (!validarFormulario(form, [['clave-c', clave ? '' : 'Escribe tu contraseña.']], 'No pudimos continuar:')) return;
+        const r = await conEspera($('button[type="submit"]', form), 'Comprobando…', () => Api.auth.ingresar(correo, clave));
+        if (!r) return;
+        if (r.error) {
+          if (/incorrectos/.test(r.error)) { validarFormulario(form, [['clave-c', 'La contraseña no es correcta. Usa la misma que escribiste al crear tu cuenta.']], 'No pudimos continuar:'); return; }
+          if (/confirmas tu correo/.test(r.error)) { errorGeneral(form, 'Todavía no se ha confirmado tu correo. Abre el enlace del correo que te enviamos y luego pulsa este botón otra vez.'); return; }
+          errorGeneral(form, r.error);
+          return;
+        }
+        terminar(r.datos.session);
+      });
     }
   };
 }
@@ -811,7 +843,7 @@ function volverAComprar(pedido) {
   const lista = (titulo, xs) => xs.length ? `<p style="margin-top:.75rem"><strong>${titulo}</strong></p><ul class="lista-aviso">${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   abrirDialogo(`
     <h2 class="dialogo__titulo" id="dialogo-titulo"><span class="icono-ok">${icono(unidades ? 'check' : 'info')}</span>${unidades ? `Agregamos ${plural(unidades, 'unidad', 'unidades')} al carrito` : 'No se agregó ningún producto'}</h2>
-    <p>${unidades ? `Del pedido N.º ${esc(pedido.numero)}. Tienes ${plural(unidadesCarrito(), 'unidad', 'unidades')} en tu carrito · Subtotal ${dinero(subtotalCarrito())}.` : `Los productos del pedido N.º ${esc(pedido.numero)} no tienen stock ahora o ya están en tu carrito con todo lo disponible.`}</p>
+    <p>${unidades ? `Del pedido N.º ${esc(pedido.numero)}. Tienes ${plural(unidadesCarrito(), 'unidad', 'unidades')} en tu carrito · Total con IVA ${dinero(totalCarrito())}.` : `Los productos del pedido N.º ${esc(pedido.numero)} no tienen stock ahora o ya están en tu carrito con todo lo disponible.`}</p>
     ${lista('Con menos stock del que pediste:', incompletos)}
     ${lista('Sin stock o ya en tu carrito:', faltan)}
     <div class="dialogo__botones">

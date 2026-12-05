@@ -9,6 +9,16 @@
 const CLAVE_CARRITO = 'athletix-carrito-v2';
 const CLAVE_FAVORITOS = 'athletix-favoritos';
 const CLAVE_ENTREGA = 'athletix-ultima-entrega';
+const CLAVE_VISTOS = 'athletix-vistos';
+// Vistos recientemente: los últimos productos que abrió la persona en este navegador
+function registrarVisto(id) {
+  const lista = (leerLocal(CLAVE_VISTOS) || []).filter((x) => x !== id);
+  lista.unshift(id);
+  guardarLocal(CLAVE_VISTOS, lista.slice(0, 8));
+}
+function productosVistos(excepto) {
+  return (leerLocal(CLAVE_VISTOS) || []).filter((id) => id !== excepto).map(producto).filter((p) => p && p.activo !== false).slice(0, 4);
+}
 const estado = {
   carrito: leerCarrito(CLAVE_CARRITO),
   favoritos: [],       // los de la cuenta; se cargan al saber si hay sesión
@@ -316,6 +326,8 @@ const etiquetaCategoria = (p) => CATEGORIAS[p.categoria] + (p.publico ? ' · ' +
 const unidadesCarrito = () => estado.carrito.reduce((s, i) => s + i.cantidad, 0);
 const subtotalCarrito = () => estado.carrito.reduce((s, i) => s + i.cantidad * ((producto(i.id) || {}).precio || 0), 0);
 const redondear = (n) => Math.round(n * 100) / 100;
+// Precio final que paga el cliente (con el 15 % de IVA ya sumado)
+const precioFinal = (p) => redondear(((p && p.precio) || 0) * (1 + CONFIG.iva));
 const ivaCarrito = () => redondear(subtotalCarrito() * CONFIG.iva);
 const totalCarrito = () => redondear(subtotalCarrito() + ivaCarrito());
 const fecha = (iso) => new Date(iso).toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -352,6 +364,8 @@ const ICONOS = {
   tienda: '<path d="M4 9h16l-1.5-5h-13zM5 9v11h14V9M9 20v-6h6v6"/>',
   escudo: '<path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/>',
   paquete: '<path d="M12 3 4 7v10l8 4 8-4V7z"/><path d="m4 7 8 4 8-4M12 11v10"/>',
+  reloj: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  dinero: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
   alerta: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.01"/>',
   usuario: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   ubicacion: '<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
@@ -529,8 +543,19 @@ function activarVerClave(raiz) {
 }
 function marcarError(form, id, mensaje) {
   const input = $('#' + id, form);
-  const error = $('#' + id + '-error', form);
-  if (!input || !error) return;
+  let error = $('#' + id + '-error', form);
+  if (!input) return;
+  // Si el campo no trae su espacio para el mensaje, se crea aquí: ningún error queda sin avisar junto al dato
+  if (!error && mensaje) {
+    error = document.createElement('p');
+    error.className = 'campo__error';
+    error.id = id + '-error';
+    error.innerHTML = `${icono('alerta')}<span></span>`;
+    (input.closest('.campo') || input.parentElement).appendChild(error);
+    const descrito = input.getAttribute('aria-describedby') || '';
+    if (!descrito.includes(error.id)) input.setAttribute('aria-describedby', `${descrito} ${error.id}`.trim());
+  }
+  if (!error) { input.removeAttribute('aria-invalid'); return; }
   if (mensaje) {
     input.setAttribute('aria-invalid', 'true');
     $('span', error).textContent = mensaje;

@@ -14,7 +14,7 @@ const leer = (r) => readFileSync(join(RAIZ, r), 'utf8');
 export const GRUPOS = {
   // Lo que usa cualquier página: configuración, validaciones, datos, conexión con la base, utilidades,
   // páginas informativas y el arranque (encabezado, sesión y enrutador)
-  base: ['js/config.js', 'js/validaciones.js', 'js/datos.js', 'js/api.js', 'js/core.js', 'js/vistas-info.js', 'js/app.js'],
+  base: ['js/config.js', 'js/validaciones.js', 'js/datos.js', 'js/api.js', 'js/core.js', 'js/busqueda.js', 'js/vistas-info.js', 'js/app.js'],
   tienda: ['js/vistas-tienda.js'],
   cuenta: ['js/vistas-cuenta.js'],
   compra: ['js/vistas-compra.js', 'js/factura.js'],
