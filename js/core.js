@@ -237,6 +237,41 @@ function destinoTrasIngreso(volver) {
   return v || 'index.html';
 }
 
+/* ======================= Hora de retiro dentro del horario de la tienda ======================= */
+/* Igual que en la base (ajustar_hora_retiro): si el pedido no alcanza a estar listo antes del cierre,
+   la preparación sigue al día siguiente desde la apertura. Hora de Ecuador (UTC-5, sin horario de verano). */
+const DESFASE_EC = 5 * 3600e3;
+const aMinutos = (t) => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+function listoEstimado(tienda, minutos, desde = new Date()) {
+  const fin = new Date(desde.getTime() + minutos * 60000);
+  const ap = aMinutos(tienda && tienda.apertura), ci = aMinutos(tienda && tienda.cierre);
+  if (ap === null || ci === null || ci <= ap) return fin;
+  const local = new Date(desde.getTime() - DESFASE_EC);            // sus campos UTC son la hora de Ecuador
+  const dia = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
+  const ahora = local.getUTCHours() * 60 + local.getUTCMinutes() + local.getUTCSeconds() / 60;
+  let listo;                                                        // minutos desde la medianoche de hoy (Ecuador)
+  if (ahora < ap) listo = ap + minutos;
+  else if (ahora >= ci) listo = 1440 + ap + minutos;
+  else if (ahora + minutos > ci) listo = 1440 + ap + Math.ceil(minutos - (ci - ahora));
+  else return fin;
+  return new Date(dia + listo * 60000 + DESFASE_EC);
+}
+/* «hoy a las 18:35», «mañana (sábado 6 de diciembre) a las 10:30» o «el lunes 8 de diciembre a las 10:30».
+   corto: «Hoy, 18:35» / «Mañana, 10:30» / «Lunes 8 de dic., 10:30» para los recuadros. */
+function diaRetiro(iso, { corto = false, fecha = false } = {}) {
+  if (!iso) return '';
+  const f = new Date(iso);
+  const zona = { timeZone: 'America/Guayaquil' };
+  const clave = (d) => d.toLocaleDateString('en-CA', zona);
+  const hoy = new Date(), manana = new Date(hoy.getTime() + 864e5);
+  const hora = f.toLocaleTimeString('es-EC', { ...zona, hour: '2-digit', minute: '2-digit' });
+  const largo = f.toLocaleDateString('es-EC', { ...zona, weekday: 'long', day: 'numeric', month: 'long' });
+  const mayus = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const cual = clave(f) === clave(hoy) ? 'hoy' : clave(f) === clave(manana) ? 'mañana' : '';
+  if (corto) return cual ? `${mayus(cual)}, ${hora}` : `${mayus(f.toLocaleDateString('es-EC', { ...zona, weekday: 'long', day: 'numeric', month: 'short' }))}, ${hora}`;
+  if (cual) return `${cual}${fecha && cual === 'mañana' ? ` (${largo})` : ''} a las ${hora}`;
+  return `el ${largo} a las ${hora}`;
+}
 /* ======================= Tiempo de retiro ======================= */
 /* Igual que en la base (crear_pedido): de 1 a 3 horas según cuánto y qué se pide.
    60 min + 10 por unidad desde la 4.ª + 15 por producto distinto desde el 3.º + 20 si hay calzado + 20 si hay tecnología */

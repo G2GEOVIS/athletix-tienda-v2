@@ -95,6 +95,10 @@ const CLIENTE = { cli_cedula: '1710034065', cli_usuario: UID, cli_nombres: 'Clie
   vis = await p.$$eval('.opcion-tienda:not([hidden])', (x) => x.map((o) => o.innerText.split('\n')[0]));
   const marcada = await p.$eval('input[name="tienda"]:checked', (i) => i.closest('label').innerText.split('\n')[0]).catch(() => '');
   ver(vis.length === 1 && /Mall del Sol/.test(vis[0]) && /Mall del Sol/.test(marcada), '5b. Al elegir Guayaquil se ve y queda elegida su única tienda', vis.join(' | ') + ' · elegida: ' + marcada);
+  t = await txt(p, '#aviso-listo');
+  { const h = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Guayaquil', hour: 'numeric', hour12: false }));
+    const tarde = h >= 20 || h < 9;
+    ver(/estará listo/.test(t || '') && (!tarde || /mañana|Hoy ya no/.test(t)), '5e. Aviso de cuándo estará listo según el horario de la tienda', t); }
   await p.check('input[name="ciudad"][value="Quito"]', { force: true }); await p.waitForTimeout(200);
   ver(!(await p.$('input[name="tienda"]:checked')), '5c. Al volver a Quito no queda elegida una tienda de otra ciudad');
   await p.click('button[form="form-retiro"]'); await p.waitForTimeout(400);

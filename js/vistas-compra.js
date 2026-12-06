@@ -83,6 +83,7 @@ async function vistaRetiro() {
                 </label>`).join('')}
             </div>
           </fieldset>
+          <p class="alerta alerta--info aviso-listo" id="aviso-listo" role="status" hidden></p>
           </div>
 
           <section class="panel" aria-labelledby="titulo-quien">
@@ -143,6 +144,21 @@ async function vistaRetiro() {
         if (deCiudad.length === 1) $('input', deCiudad[0]).checked = true;
         anunciar(`${plural(deCiudad.length, 'tienda', 'tiendas')} en ${cd}`);
       }));
+      // Cuándo estará listo en la tienda elegida (respeta su horario: si hoy ya no alcanza, queda para mañana)
+      const avisoListo = $('#aviso-listo', form);
+      const actualizarListo = () => {
+        const elegida = form.querySelector('input[name="tienda"]:checked');
+        const t = elegida && estado.tiendas.find((x) => x.id === Number(elegida.value));
+        if (!t) { avisoListo.hidden = true; return; }
+        const listo = listoEstimado(t, minutosRetiro(estado.carrito));
+        const zona = { timeZone: 'America/Guayaquil' };
+        const paraHoy = listo.toLocaleDateString('en-CA', zona) === new Date().toLocaleDateString('en-CA', zona);
+        const cuando = diaRetiro(listo.toISOString(), { fecha: true });
+        avisoListo.innerHTML = `${icono('reloj')}<span>En ${esc(t.nombre)} tu pedido estará listo <strong>${cuando}</strong>${/\.$/.test(cuando) ? '' : '.'}${paraHoy ? '' : ` Hoy ya no alcanzamos a prepararlo antes del cierre (${esc(t.horario)}).`}</span>`;
+        avisoListo.hidden = false;
+      };
+      form.addEventListener('change', (ev) => { if (ev.target.name === 'tienda' || ev.target.name === 'ciudad') actualizarListo(); });
+      actualizarListo();
       // Factura a nombre de otra persona o empresa
       const zonaFactura = $('#datos-factura', form);
       const otraPersona = () => form.querySelector('input[name="factura-a"]:checked').value === 'otra';
@@ -192,7 +208,7 @@ function botonesEntrega() {
   return `<button class="boton boton--principal boton--bloque" type="submit" form="form-retiro">Continuar al pago</button><a class="boton boton--texto boton--bloque" href="carrito.html">${icono('izquierda')}Volver al carrito</a>`;
 }
 function textoEntrega(e, tienda) {
-  return `<strong style="font-size:1rem">Retiro en ${esc(tienda ? tienda.nombre : '')} · listo en aprox. ${textoDuracion(minutosRetiro(estado.carrito))}</strong><p class="texto-suave">${esc(tienda ? tienda.direccion : '')}</p>`;
+  return `<strong style="font-size:1rem">Retiro en ${esc(tienda ? tienda.nombre : '')} · listo ${diaRetiro(listoEstimado(tienda, minutosRetiro(estado.carrito)).toISOString())}</strong><p class="texto-suave">${esc(tienda ? tienda.direccion : '')}</p>`;
 }
 
 /* ======================= Pago (simulado) con tarjeta ======================= */
@@ -352,7 +368,7 @@ async function vistaPago() {
           facturaGuardada = !rf.error;
           if (rf.error) aviso('Tu compra se registró, pero no pudimos guardar los datos de la otra persona para la factura. Saldrá a tu nombre.', 'error');
         }
-        const detalleEntrega = { tienda: `${tienda.nombre} (${tienda.direccion})`, horario: `Listo aprox. a las ${horaCorta(fila.horaEstimada)} · ${tienda.horario}` };
+        const detalleEntrega = { tienda: `${tienda.nombre} (${tienda.direccion})`, horario: `Listo aprox. ${diaRetiro(fila.horaEstimada, { fecha: true })} · ${tienda.horario}` };
         const productosTexto = estado.carrito.map((l) => `${l.cantidad} × ${(producto(l.id) || { nombre: l.id }).nombre}${l.talla ? ' (talla ' + l.talla + ')' : ''}`).join(', ');
         // Correos de confirmación al cliente y de aviso al administrador (no detienen la compra si fallan).
         // Se esperan como máximo 6 segundos antes de cambiar de página para que alcancen a salir.
@@ -486,7 +502,7 @@ async function vistaConfirmacion(partes, params) {
           <li class="dato-clave">
             <span class="dato-clave__icono">${icono('reloj')}</span>
             <span class="dato-clave__titulo">Listo desde</span>
-            <strong class="dato-clave__valor">${horaCorta(p.horaEstimada)}</strong>
+            <strong class="dato-clave__valor">${diaRetiro(p.horaEstimada, { corto: true })}</strong>
             <span class="texto-suave">${p.tiendas.horario ? `Horario de la tienda: ${esc(p.tiendas.horario)}` : `En unos ${textoDuracion(Math.max(60, Math.round((new Date(p.horaEstimada) - new Date(p.creado_en)) / 60000)))}`}</span>
           </li>
         </ul>

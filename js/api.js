@@ -179,7 +179,7 @@ const Api = (() => {
     producto_tallas: (p.producto_talla || []).map((t) => ({ talla: t.pta_talla, stock: t.pta_cantidad })),
     imagenes: (p.producto_imagen || []).slice().sort((x, y) => x.pim_orden - y.pim_orden).map((i) => ({ orden: i.pim_orden, url: i.pim_url, descripcion: i.pim_descripcion }))
   });
-  const aTienda = (t) => ({ id: t.tie_codigo, nombre: t.tie_nombre, direccion: t.tie_direccion, ciudad: t.tie_ciudad, horario: t.tie_horario });
+  const aTienda = (t) => ({ id: t.tie_codigo, nombre: t.tie_nombre, direccion: t.tie_direccion, ciudad: t.tie_ciudad, horario: t.tie_horario, apertura: t.tie_apertura || '', cierre: t.tie_cierre || '' });
   const aResena = (r) => ({ id: r.prd_codigo, mia: !!r.es_mia, autor: r.autor, estrellas: r.res_estrellas, comentario: r.res_comentario, creado_en: r.res_fecha });
 
   /* ---------- Catálogo ---------- */
@@ -437,7 +437,6 @@ const Api = (() => {
   const h = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const plata = (n) => '$' + Number(n || 0).toFixed(2);
   const absoluta = (src) => { try { return new URL(src, BASE()).href; } catch (e) { return ''; } };
-  const horaCorta = (iso) => (iso ? new Date(iso).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }) : '');
   const CORREO_TIENDA = 'geovannymorocho621@gmail.com';
   const VERDE = '#0F766E', NARANJA = '#F97316', GRIS = '#DDE3EA', SUAVE = '#45556B';
 
@@ -540,7 +539,7 @@ const Api = (() => {
       const items = (p.items || []).map((it) => { const pr = typeof productoPorDbId === 'function' ? productoPorDbId(it.codigo) : null; return { ...it, foto: pr ? absoluta(fotoCorreo(img(pr))) : '' }; });
       const totales = { subtotal: p.subtotal, iva: p.iva, total: p.total, pendiente: !!p.enTienda };
       const tienda = d.tienda.nombre ? d.tienda : { nombre: p.tienda, horario: p.horario };
-      const listo = d.horaEstimada ? ` aprox. a las ${horaCorta(d.horaEstimada)}` : '';
+      const listo = d.horaEstimada ? ` aprox. ${diaRetiro(d.horaEstimada, { fecha: true })}` : '';
       const asunto = `Pedido ${p.numero} confirmado · código de retiro ${p.codigo}`;
       const html = plantillaCorreo({
         nombre: p.nombre, titulo: '¡Gracias por tu compra! 🎉', paso: 1,
@@ -570,13 +569,13 @@ const Api = (() => {
       const tienda = d.tienda.nombre ? d.tienda : { nombre: p.tienda, horario: p.horario };
       let asunto, html, texto, detalle = '';
       if (estadoNuevo === 'Preparando') {
-        const hora = horaCorta(d.horaEstimada || p.horaEstimada);
+        const hora = (d.horaEstimada || p.horaEstimada) ? diaRetiro(d.horaEstimada || p.horaEstimada, { fecha: true }) : '';
         asunto = `Estamos preparando tu pedido ${p.numero}`;
-        texto = `Ya empezamos a preparar tu pedido ${p.numero}${hora ? `; estará listo aprox. a las ${hora}` : ''}. Te avisaremos cuando puedas retirarlo.`;
+        texto = `Ya empezamos a preparar tu pedido ${p.numero}${hora ? `; estará listo aprox. ${hora}` : ''}. Te avisaremos cuando puedas retirarlo.`;
         html = plantillaCorreo({
           nombre, titulo: 'Estamos preparando tu pedido 📦', paso: 2,
           parrafo: `Nuestro equipo ya está alistando tu pedido <b>${h(p.numero)}</b> en <b>${h(tienda.nombre)}</b>.`,
-          cuerpo: `<div style="margin:0 0 18px;padding:14px 16px;background:#FFF7ED;border-left:4px solid ${NARANJA};border-radius:6px;font-size:14px;line-height:1.6">⏱️ ${hora ? `Estará listo aproximadamente a las <b>${hora}</b>.` : `Estará listo ${h(ENTREGA.retiro)}.`}<br>No necesitas hacer nada: te enviaremos otro correo cuando puedas retirarlo.</div>`,
+          cuerpo: `<div style="margin:0 0 18px;padding:14px 16px;background:#FFF7ED;border-left:4px solid ${NARANJA};border-radius:6px;font-size:14px;line-height:1.6">⏱️ ${hora ? `Estará listo aproximadamente <b>${hora}</b>.` : `Estará listo ${h(ENTREGA.retiro)}.`}<br>No necesitas hacer nada: te enviaremos otro correo cuando puedas retirarlo.</div>`,
           boton: ['Ver mi pedido', enlace]
         });
       } else if (estadoNuevo === 'Listo') {
@@ -628,11 +627,11 @@ const Api = (() => {
       const d = await datosPedidoCorreo(p.id);
       const items = (p.items || []).map((it) => { const pr = typeof productoPorDbId === 'function' ? productoPorDbId(it.codigo) : null; return { ...it, foto: pr ? absoluta(fotoCorreo(img(pr))) : '' }; });
       const tienda = d.tienda.nombre ? d.tienda : { nombre: p.tienda };
-      const hora = horaCorta(d.horaEstimada);
+      const hora = d.horaEstimada ? diaRetiro(d.horaEstimada, { fecha: true }) : '';
       const fila = (k, v) => `<tr><td style="padding:3px 10px 3px 0;color:${SUAVE};white-space:nowrap;vertical-align:top">${k}</td><td style="padding:3px 0"><b>${v}</b></td></tr>`;
       const html = plantillaCorreo({
         nombre: 'equipo ATHLETIX', titulo: `🛒 Nuevo pedido ${h(p.numero)}`,
-        parrafo: `Llegó un pedido nuevo de <b>${h(p.cliente)}</b> por <b>${plata(p.total)}</b>. ${hora ? `Debe estar listo para retirar a las <b>${hora}</b>.` : ''}`,
+        parrafo: `Llegó un pedido nuevo de <b>${h(p.cliente)}</b> por <b>${plata(p.total)}</b>. ${hora ? `Debe estar listo para retirar <b>${hora}</b>.` : ''}`,
         cuerpo: `${tablaDetalle(items.length ? items : d.items, { subtotal: p.subtotal ?? d.subtotal, iva: p.iva ?? d.iva, total: p.total, pendiente: !!p.enTienda })}
           <div style="margin:20px 0;padding:16px;background:#F3F5F7;border-left:4px solid #0B1F3A;border-radius:6px;font-size:14px">
             <div style="font-size:15px;font-weight:bold;margin-bottom:6px">👤 Cliente</div>
